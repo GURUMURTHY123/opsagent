@@ -1,0 +1,159 @@
+// OpsAgent data model. Postgres + pgvector.
+// `DocumentChunk.embedding` is an `Unsupported("vector(1024)")` column: Prisma
+// cannot type it, so the RAG module reads/writes it with raw SQL ($queryRaw).
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [vector]
+}
+
+// ---------- Business domain ----------
+
+model Customer {
+  id        String    @id @default(cuid())
+  name      String
+  email     String?
+  phone     String?
+  address   String?
+  createdAt DateTime  @default(now())
+  jobs      Job[]
+  invoices  Invoice[]
+}
+
+enum JobStatus {
+  SCHEDULED
+  IN_PROGRESS
+  DONE
+  CANCELLED
+}
+
+model Job {
+  id           String    @id @default(cuid())
+  customerId   String
+  customer     Customer  @relation(fields: [customerId], references: [id])
+  title        String
+  description  String?
+  status       JobStatus @default(SCHEDULED)
+  scheduledFor DateTime?
+  technician   String?
+  createdAt    DateTime  @default(now())
+  invoices     Invoice[]
+
+  @@index([status, scheduledFor])
+}
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PAID
+}
+
+model Invoice {
+  id          String        @id @default(cuid())
+  jobId       String?
+  job         Job?          @relation(fields: [jobId], references: [id])
+  customerId  String
+  customer    Customer      @relation(fields: [customerId], references: [id])
+  amountCents Int
+  status      InvoiceStatus @default(DRAFT)
+  dueDate     DateTime?
+  createdAt   DateTime      @default(now())
+
+  @@index([status, dueDate])
+}
+
+// ---------- Conversations ----------
+
+model Conversation {
+  id             String          @id @default(cuid())
+  title          String          @default("New conversation")
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  messages       Message[]
+  pendingActions PendingAction[]
+}
+
+enum MessageRole {
+  user
+  assistant
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           MessageRole
+  text           String
+  // Full Anthropic content blocks for the turn (so history can be replayed
+  // faithfully, including tool_use / tool_result blocks).
+  content        Json
+  // UI-friendly trace: [{ name, input, output, isError, pendingActionId }]
+  toolTrace      Json         @default("[]")
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+// ---------- Human-in-the-loop approvals ----------
+
+enum PendingActionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXECUTED
+  FAILED
+}
+
+model PendingAction {
+  id             String              @id @default(cuid())
+  conversationId String?
+  conversation   Conversation?       @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  toolName       String
+  input          Json
+  status         PendingActionStatus @default(PENDING)
+  result         Json?
+  error          String?
+  createdAt      DateTime            @default(now())
+  decidedAt      DateTime?
+
+  @@index([status, createdAt])
+}
+
+// ---------- RAG ----------
+
+enum DocumentStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+}
+
+model Document {
+  id        String          @id @default(cuid())
+  title     String
+  filename  String
+  path      String
+  status    DocumentStatus  @default(PENDING)
+  pages     Int             @default(0)
+  error     String?
+  createdAt DateTime        @default(now())
+  chunks    DocumentChunk[]
+}
+
+model DocumentChunk {
+  id         String                        @id @default(cuid())
+  documentId String
+  document   Document                      @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  page       Int
+  ordinal    Int
+  text       String
+  embedding  Unsupported("vector(1024)")?
+
+  @@index([documentId, ordinal])
+}

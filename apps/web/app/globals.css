@@ -1,0 +1,53 @@
+/* Global styles. Tailwind v4 is configured here in CSS: `@import "tailwindcss"`
+   pulls in preflight + utilities, and `@theme` declares the design tokens
+   (colors, fonts) that generate utility classes like bg-brand or text-ink. */
+@import "tailwindcss";
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --color-brand: #2563eb;
+  --color-brand-dark: #1d4ed8;
+  --color-ink: #0f172a;
+  --color-muted: #64748b;
+  --color-surface: #ffffff;
+  --color-canvas: #f6f7fb;
+  --color-line: #e2e8f0;
+}
+
+:root {
+  color-scheme: light;
+}
+
+html,
+body {
+  height: 100%;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+/* Assistant markdown output: keep it compact inside chat bubbles. */
+.prose-chat p { margin: 0.25rem 0; }
+.prose-chat ul { margin: 0.25rem 0; padding-left: 1.25rem; list-style: disc; }
+.prose-chat ol { margin: 0.25rem 0; padding-left: 1.25rem; list-style: decimal; }
+.prose-chat li { margin: 0.125rem 0; }
+.prose-chat code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: rgba(15, 23, 42, 0.06);
+  padding: 0.1em 0.35em;
+  border-radius: 0.3rem;
+}
+.prose-chat pre {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  background: #0f172a;
+  color: #e2e8f0;
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  overflow-x: auto;
+  margin: 0.5rem 0;
+}
+.prose-chat pre code { background: transparent; padding: 0; color: inherit; }
+.prose-chat h1, .prose-chat h2, .prose-chat h3 { font-weight: 600; margin: 0.5rem 0 0.25rem; }
